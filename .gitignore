@@ -130,3 +130,11 @@ $RECYCLE.BIN/
 _NCrunch*
 
 .direnv
+
+# Frontend dependencies/build and local SQLite data
+node_modules/
+dist/
+[Dd]ata/
+**/*.db
+**/*.db-shm
+**/*.db-wal

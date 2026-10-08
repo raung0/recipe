@@ -22,6 +22,7 @@
             dotnet-runtime_10
             nuget
             roslyn-ls
+            nodejs_24
           ];
         };
       }
