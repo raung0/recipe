@@ -3,6 +3,7 @@
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
+builder.Services.AddControllers();
 
 var databasePath = Path.GetFullPath(
     builder.Configuration["DatabasePath"] ?? Path.Combine("data", "application.db"),
@@ -22,9 +23,9 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.MapRazorPages();
+app.MapControllers();
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
 
-record CreateNoteRequest(string? Text);
