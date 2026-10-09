@@ -1,4 +1,0 @@
-Host = "localhost"
-DatabasePath = "/Users/lain/Documents/Code/is2/data/application.db"
-Port = 8080
-Ssl = false
