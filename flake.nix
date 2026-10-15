@@ -22,6 +22,8 @@
             dotnet-runtime_10
             nuget
             roslyn-ls
+            fsautocomplete
+            fantomas
             nodejs_24
           ];
         };

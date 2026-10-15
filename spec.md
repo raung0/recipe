@@ -34,7 +34,7 @@ frontend:
 
 backend shit:
 - sqlite
-- razor pages
+- giraffe
 
 search expressions:
 
