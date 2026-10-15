@@ -9,13 +9,14 @@ routes:
 - /login -> login duh
 - /register -> make account
 - /logout -> logout duh
-- /account -> requires auth
+- /post/id -> post details
+- /user/id -> user page, has editable things if id == user_id
 
 user data:
   username/pass, counters (posts, comments etc), role (user/mod/admin)
 
 post data:
-  media id, tags, comments, ratings, media metadata, uploader
+  media hash, media opt hash, tags, comments, ratings, media metadata, uploader
 
 tag data:
   name, category (meta tag, general, copyright)
@@ -48,4 +49,10 @@ expr_leaf = tag_name | '(' expr ')' | 'NOT' expr ;
 ```
 
 expr may be empty (just explore basically)
+
+config:
+- host
+- port
+- database
+- media folder path (each media has hash)
 
