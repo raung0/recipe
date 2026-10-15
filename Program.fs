@@ -12,9 +12,17 @@ open Microsoft.Extensions.Hosting
 open Tomlyn
 
 module Program =
+    open Microsoft.AspNetCore.ResponseCompression
+
     [<EntryPoint>]
     let main args =
         let builder = WebApplication.CreateBuilder args
+
+        builder.Services.AddResponseCompression(fun options ->
+            options.EnableForHttps = true |> ignore
+            options.Providers.Add<BrotliCompressionProvider>() |> ignore
+            options.Providers.Add<GzipCompressionProvider>() |> ignore)
+        |> ignore
 
         builder.Services.AddGiraffe() |> ignore
 
