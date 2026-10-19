@@ -9,7 +9,7 @@ module WebApp =
     let private index: HttpHandler =
         fun next ctx ->
             let message = $"View in server time is {DateTime.Now}"
-            htmlView (Views.index message) next ctx
+            htmlView (Views.index ctx message) next ctx
 
     let private problem statusCode : HttpHandler =
         fun _ ctx ->

@@ -9,6 +9,7 @@ open Microsoft.AspNetCore.Hosting
 open Microsoft.AspNetCore.WebUtilities
 open Microsoft.AspNetCore.Diagnostics
 open Microsoft.Extensions.Hosting
+open Microsoft.Extensions.DependencyInjection
 open Tomlyn
 
 module Program =
@@ -32,6 +33,8 @@ module Program =
             File.WriteAllText(configPath, TomlSerializer.Serialize(ServerConfig()))
 
         let config = TomlSerializer.Deserialize<ServerConfig>(File.ReadAllText configPath)
+        builder.Services.AddSingleton<ServerConfig> config |> ignore
+
         let scheme = if config.Ssl then "https" else "http"
         builder.WebHost.UseUrls $"{scheme}://{config.Host}:{config.Port}" |> ignore
 
@@ -54,7 +57,7 @@ module Program =
                     let ctx = statusContext.HttpContext
                     let code = ctx.Response.StatusCode
                     let reason = ReasonPhrases.GetReasonPhrase code
-                    let! _ = ctx.WriteHtmlViewAsync(Views.statusPage code reason)
+                    let! _ = ctx.WriteHtmlViewAsync(Views.statusPage ctx code reason)
                     return ()
                 })
         )
