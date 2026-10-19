@@ -1,0 +1,30 @@
+body {
+    font-family: sans-serif;
+    max-width: 60rem;
+    margin: 2rem auto;
+    padding: 0 1rem;
+}
+
+label {
+    display: block;
+    margin-bottom: .3rem;
+}
+
+input {
+    font: inherit;
+    padding: .3rem;
+}
+
+.logout {
+    display: inline;
+}
+
+.link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: LinkText;
+    text-decoration: underline;
+    font: inherit;
+    cursor: pointer;
+}

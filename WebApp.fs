@@ -6,10 +6,7 @@ open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.Logging
 
 module WebApp =
-    let private index: HttpHandler =
-        fun next ctx ->
-            let message = $"View in server time is {DateTime.Now}"
-            htmlView (Views.index ctx message) next ctx
+    let private index: HttpHandler = fun next ctx -> htmlView (Views.index ctx) next ctx
 
     let private problem statusCode : HttpHandler =
         fun _ ctx ->
@@ -36,8 +33,16 @@ module WebApp =
             GET_HEAD
             >=> choose [
                 route "/" >=> index
+                route "/login" >=> AccountHandlers.form false
+                route "/register" >=> AccountHandlers.form true
                 routeCi "/Index" >=> index
                 route "/api/health" >=> json {| status = "ok" |}
                 routeCi "/Error" >=> problem 500
+            ]
+            POST
+            >=> choose [
+                route "/register" >=> AccountHandlers.register
+                route "/login" >=> AccountHandlers.login
+                route "/logout" >=> AccountHandlers.logout
             ]
         ]
