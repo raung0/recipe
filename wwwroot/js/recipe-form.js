@@ -4,12 +4,9 @@
 
     const container = form.querySelector("#recipe-components");
     const payload = form.querySelector("#recipe-draft");
-    const status = form.querySelector("#editor-status");
-    const undoButton = form.querySelector("#editor-undo");
     const componentLimit = Number(form.dataset.maxComponents);
     const ingredientLimit = Number(form.dataset.maxIngredients);
     const stepLimit = Number(form.dataset.maxSteps);
-    const deletions = [];
     let dirty = form.dataset.hasErrors === "true";
 
     const listRows = (root, selector) => [...root.querySelector(selector).children];
@@ -18,8 +15,22 @@
     const fieldValue = (root, key) => fieldInput(root.querySelector(`[data-field="${key}"]`)).value;
     const cloneTemplate = name => document.getElementById(`${name}-template`).content.firstElementChild.cloneNode(true);
 
-    function announce(message) {
-        status.textContent = message;
+    function makeInstructionListsSortable(root) {
+        root.querySelectorAll(".instruction-list").forEach(list => {
+            Sortable.create(list, {
+                group: "recipe-instructions",
+                handle: ".instruction-drag-handle",
+                draggable: "[data-step]",
+                ghostClass: "instruction-placeholder",
+                emptyInsertThreshold: 30,
+                onStart: () => form.classList.add("dragging-instruction"),
+                onEnd: event => {
+                    form.classList.remove("dragging-instruction");
+                    if (event.from !== event.to || event.oldIndex !== event.newIndex) dirty = true;
+                    event.item.querySelector(".instruction-drag-handle").focus();
+                }
+            });
+        });
     }
 
     function refreshControls() {
@@ -32,17 +43,16 @@
         form.querySelector('[data-action="add-component"]').disabled = items.length >= componentLimit;
         for (const [action, selector, limit, label] of [
             ["add-ingredient", "[data-ingredient]", ingredientLimit, "ingredients"],
-            ["add-step", "[data-step]", stepLimit, "instructions"]
+            ["add-step", "[data-step]", stepLimit, "instructions"],
+            ["add-before-step", "[data-step]", stepLimit, "instructions"],
+            ["add-after-step", "[data-step]", stepLimit, "instructions"]
         ]) {
-            const atLimit = container.querySelectorAll(selector).length >= limit;
+            const atLimit = form.querySelectorAll(selector).length >= limit;
             form.querySelectorAll(`[data-action="${action}"]`).forEach(button => {
                 button.disabled = atLimit;
                 button.title = atLimit ? `Maximum ${limit} ${label} per recipe` : "";
             });
         }
-        undoButton.disabled = deletions.length === 0;
-        undoButton.hidden = deletions.length === 0;
-        form.querySelector(".editor-undo").classList.toggle("has-deletions", deletions.length > 0);
     }
 
     function closeFieldEditor(field, cancel = false) {
@@ -112,6 +122,7 @@
     function appendItem(parent, template, key) {
         const item = cloneTemplate(template);
         parent.append(item);
+        if (template === "component") makeInstructionListsSortable(item);
         dirty = true;
         refreshControls();
         if (template === "ingredient") openIngredientEditor(item);
@@ -120,13 +131,12 @@
     }
 
     function removeItem(item) {
-        const parent = item.parentElement;
-        deletions.push({ item, parent, next: item.nextSibling });
+        const focusTarget = item.nextElementSibling?.querySelector("button") || item.previousElementSibling?.querySelector("button");
+        item.querySelectorAll(".instruction-list").forEach(list => Sortable.get(list)?.destroy());
         item.remove();
         dirty = true;
         refreshControls();
-        undoButton.focus();
-        announce("Deleted. Use undo deletion to restore it.");
+        focusTarget?.focus();
     }
 
     function moveComponent(component, direction) {
@@ -139,39 +149,22 @@
         component.querySelector('[data-action="edit"]').focus();
     }
 
-    function undoDeletion() {
-        const deletion = deletions.at(-1);
-        if (!deletion || (!container.contains(deletion.parent) && deletion.parent !== container)) {
-            announce("Restore the deleted parent component first.");
-            return;
+    function moveStep(step, direction, focusSelector) {
+        const lists = [...form.querySelectorAll(".instruction-list")];
+        const list = step.parentElement;
+        const sibling = direction === "up" ? step.previousElementSibling : step.nextElementSibling;
+        if (sibling) {
+            if (direction === "up") sibling.before(step);
+            else sibling.after(step);
+        } else {
+            const index = lists.indexOf(list) + (direction === "up" ? -1 : 1);
+            const target = lists[index];
+            if (!target) return;
+            if (direction === "up") target.append(step);
+            else target.prepend(step);
         }
-        if (deletion.item.matches("[data-recipe-component]") && components().length >= componentLimit) {
-            announce(`Remove a component before restoring this one; the limit is ${componentLimit}.`);
-            return;
-        }
-        if (deletion.item.matches("[data-recipe-component]") &&
-            (container.querySelectorAll("[data-ingredient]").length + deletion.item.querySelectorAll("[data-ingredient]").length > ingredientLimit ||
-             container.querySelectorAll("[data-step]").length + deletion.item.querySelectorAll("[data-step]").length > stepLimit)) {
-            announce("Remove ingredients or instructions before restoring this component; the recipe limits would be exceeded.");
-            return;
-        }
-        if (deletion.item.matches("[data-ingredient]") && container.querySelectorAll("[data-ingredient]").length >= ingredientLimit) {
-            announce(`Remove an ingredient before restoring this one; the limit is ${ingredientLimit}.`);
-            return;
-        }
-        if (deletion.item.matches("[data-step]") && container.querySelectorAll("[data-step]").length >= stepLimit) {
-            announce(`Remove an instruction before restoring this one; the limit is ${stepLimit}.`);
-            return;
-        }
-        deletions.pop();
-        const next = deletion.next?.parentNode === deletion.parent ? deletion.next : null;
-        deletion.parent.insertBefore(deletion.item, next);
         dirty = true;
-        refreshControls();
-        const focusTarget = [...deletion.item.querySelectorAll("button")]
-            .find(button => !button.disabled && button.getClientRects().length);
-        focusTarget?.focus();
-        announce("Deletion undone.");
+        step.querySelector(focusSelector).focus();
     }
 
     function serializeDraft() {
@@ -181,6 +174,7 @@
         }
         draft.Components = components().map(part => ({
             Name: fieldValue(part, "Name"),
+            BeforeInstructions: listRows(part, ".before-instruction-list").map(step => fieldValue(step, "Text")),
             Ingredients: listRows(part, ".ingredient-list").map(ingredient => ({
                 Name: fieldValue(ingredient, "Name"),
                 Quantity: fieldValue(ingredient, "Quantity"),
@@ -188,8 +182,9 @@
                 Note: fieldValue(ingredient, "Note"),
                 Optional: ingredient.querySelector("[data-optional]").checked
             })),
-            Steps: listRows(part, ".instruction-list").map(step => fieldValue(step, "Text"))
+            Steps: listRows(part, ".component-instructions .instruction-list").map(step => fieldValue(step, "Text"))
         }));
+        draft.AfterInstructions = listRows(form, "#after-instruction-list").map(step => fieldValue(step, "Text"));
         return draft;
     }
 
@@ -199,6 +194,11 @@
     });
 
     form.addEventListener("keydown", event => {
+        if (event.target.matches(".instruction-drag-handle") && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+            event.preventDefault();
+            moveStep(event.target.closest("[data-step]"), event.key === "ArrowUp" ? "up" : "down", ".instruction-drag-handle");
+            return;
+        }
         const ingredient = event.target.closest("[data-ingredient]");
         if (ingredient && event.target.matches(".ingredient-summary") && ["Enter", " "].includes(event.key)) {
             event.preventDefault();
@@ -255,16 +255,19 @@
             case "add-component":
                 if (components().length < componentLimit) {
                     appendItem(container, "component", "Name");
-                    announce("Component added.");
                 }
                 break;
             case "add-ingredient":
                 appendItem(part.querySelector(".ingredient-list"), "ingredient", "Name");
-                announce("Ingredient added.");
                 break;
             case "add-step":
-                appendItem(part.querySelector(".instruction-list"), "step", "Text");
-                announce("Instruction added.");
+                appendItem(part.querySelector(".component-instructions .instruction-list"), "step", "Text");
+                break;
+            case "add-before-step":
+                appendItem(part.querySelector(".before-instruction-list"), "step", "Text");
+                break;
+            case "add-after-step":
+                appendItem(form.querySelector("#after-instruction-list"), "step", "Text");
                 break;
             case "remove-component":
                 if (components().length > 1) removeItem(part);
@@ -275,14 +278,15 @@
             case "remove-step":
                 removeItem(button.closest("[data-step]"));
                 break;
+            case "step-up":
+            case "step-down":
+                moveStep(button.closest("[data-step]"), action === "step-up" ? "up" : "down", `[data-action="${action}"]`);
+                break;
             case "component-up":
                 moveComponent(part, "up");
                 break;
             case "component-down":
                 moveComponent(part, "down");
-                break;
-            case "undo":
-                undoDeletion();
                 break;
         }
     });
@@ -324,6 +328,7 @@
     form.querySelectorAll(".inline-field").forEach(field => {
         field.classList.toggle("is-empty", !fieldInput(field).value);
     });
+    makeInstructionListsSortable(form);
     form.noValidate = true;
     form.classList.add("editor-ready");
     refreshControls();

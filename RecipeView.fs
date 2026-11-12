@@ -78,7 +78,7 @@ module RecipeView =
             attr "data-action" operation
         ] [ icon "plus"; str caption ]
 
-    let private field editing key caption value placeholder multiline numeric limit =
+    let private fieldWithActions editing key caption value placeholder multiline numeric limit extraActions =
         if not editing then
             str value
         else
@@ -94,6 +94,7 @@ module RecipeView =
                     attr "aria-label" $"Edit {caption}"
                 ] [ str (if value = "" then placeholder else value) ]
                 action "edit" "pencil" $"Edit {caption}"
+                yield! extraActions
                 span [ _class "inline-input-wrap" ] [
                     if multiline then
                         textarea [
@@ -120,6 +121,9 @@ module RecipeView =
                     action "cancel" "x" $"Cancel editing {caption}"
                 ]
             ]
+
+    let private field editing key caption value placeholder multiline numeric limit =
+        fieldWithActions editing key caption value placeholder multiline numeric limit []
 
     let ingredient editing (item: Ingredient) =
         let text =
@@ -163,17 +167,35 @@ module RecipeView =
     let step editing text =
         li [ attr "data-step" "" ] [
             if editing then
-                field true "Text" "instruction" text "Write an instruction" true false 20000
+                button [
+                    _type "button"
+                    _class "instruction-drag-handle editor-control"
+                    attr "aria-label" "Move instruction; use arrow keys or drag"
+                    _title "Drag to move instruction, or use arrow keys"
+                ] [ str "⋮⋮" ]
+
+                fieldWithActions true "Text" "instruction" text "Write an instruction" true false 20000 [
+                    action "step-up" "arrow-up" "Move instruction up"
+                    action "step-down" "arrow-down" "Move instruction down"
+                    action "remove-step" "trash-2" "Delete instruction"
+                ]
             else
                 yield! instructionText text
-            if editing then
-                action "remove-step" "trash-2" "Delete instruction"
         ]
 
     let part editing (item: RecipeComponent) =
         let subsection = if not editing && item.Name = "" then h3 else h4
 
         section [ _class "recipe-component"; attr "data-recipe-component" "" ] [
+            if editing || item.BeforeInstructions.Length > 0 then
+                section [ _class "boundary-instructions" ] [
+                    ol [ _class "instruction-list before-instruction-list" ] [
+                        for text in item.BeforeInstructions do
+                            step editing text
+                    ]
+                    if editing then
+                        add "add-before-step" "add instruction"
+                ]
             if editing || item.Name <> "" then
                 h3 [ _class "component-heading" ] [
                     field editing "Name" "component name" item.Name "Component name" false false 200
@@ -248,6 +270,15 @@ module RecipeView =
             ]
             if editing then
                 add "add-component" "add component"
+            if editing || form.AfterInstructions.Length > 0 then
+                section [ _class "boundary-instructions" ] [
+                    ol [ _id "after-instruction-list"; _class "instruction-list" ] [
+                        for text in form.AfterInstructions do
+                            step editing text
+                    ]
+                    if editing then
+                        add "add-after-step" "add instruction"
+                ]
             for key, caption, value, limit in
                 [ "Notes", "Notes", form.Notes, 10000
                   "Sources", "Sources / attribution", form.Sources, 4000 ] do

@@ -14,6 +14,7 @@ type Ingredient =
 [<CLIMutable>]
 type RecipeComponent =
     { Name: string
+      BeforeInstructions: string array
       Ingredients: Ingredient array
       Steps: string array }
 
@@ -25,13 +26,18 @@ type RecipeContent =
       CookMinutes: Nullable<int>
       TotalMinutes: Nullable<int>
       Components: RecipeComponent array
+      AfterInstructions: string array
       Notes: string
       Sources: string
       Tags: string array }
 
 module RecipeContent =
     let deserialize (json: string) =
-        JsonSerializer.Deserialize<RecipeContent> json
+        let content = JsonSerializer.Deserialize<RecipeContent> json
+        { content with
+            AfterInstructions = if isNull content.AfterInstructions then [||] else content.AfterInstructions
+            Components = content.Components |> Array.map (fun part ->
+                { part with BeforeInstructions = if isNull part.BeforeInstructions then [||] else part.BeforeInstructions }) }
 
 [<CLIMutable>]
 type RecipeForm =
@@ -41,6 +47,7 @@ type RecipeForm =
       Cook: string
       Total: string
       Components: RecipeComponent array
+      AfterInstructions: string array
       Notes: string
       Sources: string
       Tags: string }
@@ -53,10 +60,11 @@ module RecipeForm =
     let exceedsLimits (form: RecipeForm) =
         form.Components.Length > maxComponents
         || form.Components |> Array.sumBy (fun part -> int64 part.Ingredients.Length) > int64 maxIngredients
-        || form.Components |> Array.sumBy (fun part -> int64 part.Steps.Length) > int64 maxSteps
+        || (form.Components |> Array.sumBy (fun part -> int64 part.Steps.Length + int64 part.BeforeInstructions.Length)) + int64 form.AfterInstructions.Length > int64 maxSteps
 
     let emptyComponent: RecipeComponent =
         { Name = ""
+          BeforeInstructions = [||]
           Ingredients = [||]
           Steps = [||] }
 
@@ -67,6 +75,7 @@ module RecipeForm =
           Cook = ""
           Total = ""
           Components = [| emptyComponent |]
+          AfterInstructions = [||]
           Notes = ""
           Sources = ""
           Tags = "" }
@@ -81,6 +90,7 @@ module RecipeForm =
           Cook = minutes content.CookMinutes
           Total = minutes content.TotalMinutes
           Components = content.Components
+          AfterInstructions = content.AfterInstructions
           Notes = content.Notes
           Sources = content.Sources
           Tags = String.concat ", " content.Tags }
@@ -107,12 +117,14 @@ module RecipeForm =
                   Notes = text form.Notes
                   Sources = text form.Sources
                   Tags = text form.Tags
+                  AfterInstructions = items form.AfterInstructions |> Array.map text
                   Components =
                     items form.Components
                     |> Array.map (fun part ->
                         let part = present part
 
                         { Name = text part.Name
+                          BeforeInstructions = items part.BeforeInstructions |> Array.map text
                           Steps = items part.Steps |> Array.map text
                           Ingredients =
                             items part.Ingredients
@@ -189,11 +201,16 @@ module RecipeForm =
                           Optional = ingredient.Optional })
 
                 let steps = part.Steps |> Array.map (componentText $"{label} instruction" 20000)
+                let before = part.BeforeInstructions |> Array.map (componentText "Instruction" 20000)
 
-                if steps.Length = 0 || steps |> Array.exists ((=) "") then
-                    errors.Add $"{label} needs at least one instruction step."
+                if before |> Array.exists ((=) "") then
+                    errors.Add "Instructions cannot be empty."
+
+                if steps |> Array.exists ((=) "") then
+                    errors.Add $"{label} instructions cannot be empty."
 
                 { Name = name
+                  BeforeInstructions = before
                   Ingredients = ingredients
                   Steps = steps })
 
@@ -202,7 +219,15 @@ module RecipeForm =
         if ingredientCount = 0 || ingredientCount > maxIngredients then
             errors.Add $"Provide between 1 and {maxIngredients} ingredients across all components."
 
-        if components |> Array.sumBy (fun c -> c.Steps.Length) > maxSteps then
+        let after = form.AfterInstructions |> Array.map (componentText "Instruction" 20000)
+
+        if after |> Array.exists ((=) "") then
+            errors.Add "Instructions cannot be empty."
+
+        if (components |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length)) + after.Length = 0 then
+            errors.Add "Provide at least one instruction."
+
+        if (components |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length)) + after.Length > maxSteps then
             errors.Add $"Provide at most {maxSteps} instruction steps across all components."
 
         if textLength > 40000L then
@@ -227,6 +252,7 @@ module RecipeForm =
               CookMinutes = minutes "Cook time" form.Cook
               TotalMinutes = minutes "Total time" form.Total
               Components = components
+              AfterInstructions = after
               Notes = notes
               Sources = sources
               Tags = tags }

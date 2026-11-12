@@ -12,7 +12,7 @@ module Views =
                 meta [ _charset "utf-8" ]
                 meta [ _name "viewport"; _content "width=device-width, initial-scale=1.0" ]
                 title [] [ str pageTitle ]
-                link [ _rel "stylesheet"; _href "/css/index.css" ]
+                link [ _rel "stylesheet"; _href "/css/index.css?v=13" ]
             ]
             body [] content
         ]
@@ -160,13 +160,6 @@ module Views =
                     | Some(id, _) -> a [ _href $"/recipe/{id}" ] [ str "cancel" ]
                     | None -> a [ _href "/browse" ] [ str "cancel" ]
                 ]
-                div [ _class "editor-undo" ] [
-                    span [ _id "editor-status"; attr "role" "status" ] []
-                    button [ _type "button"; attr "data-action" "undo"; _id "editor-undo"; _disabled ] [
-                        RecipeView.icon "undo-2"
-                        str "undo deletion"
-                    ]
-                ]
                 template [ _id "component-template" ] [ RecipeView.part true RecipeForm.emptyComponent ]
                 template [ _id "ingredient-template" ] [
                     RecipeView.ingredient
@@ -180,7 +173,8 @@ module Views =
                 template [ _id "step-template" ] [ RecipeView.step true "" ]
             ]
             noscript [] [ p [] [ str "Enable JavaScript to use the inline recipe editor." ] ]
-            script [ _src "/js/recipe-form.js"; attr "defer" "" ] []
+            script [ _src "/js/Sortable-1.15.6.min.js"; attr "defer" "" ] []
+            script [ _src "/js/recipe-form.js?v=8"; attr "defer" "" ] []
         ]
 
     let private recipeTimes (content: RecipeContent) =

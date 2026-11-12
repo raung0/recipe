@@ -39,7 +39,7 @@ textarea {
     vertical-align: -.15em;
 }
 
-.editor-control, .editor-undo button {
+.editor-control {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -56,11 +56,11 @@ textarea {
     vertical-align: middle;
 }
 
-.editor-control:hover, .editor-undo button:hover {
+.editor-control:hover {
     border-color: currentColor;
 }
 
-.editor-control:disabled, .editor-undo button:disabled {
+.editor-control:disabled {
     opacity: .3;
     cursor: default;
 }
@@ -96,7 +96,9 @@ textarea {
 }
 
 .inline-input-wrap, .inline-edit-controls,
-.is-editing > .inline-value, .is-editing > [data-action="edit"] {
+.is-editing > .inline-value, .is-editing > [data-action="edit"],
+.is-editing > [data-action="remove-step"], .is-editing > [data-action="step-up"],
+.is-editing > [data-action="step-down"] {
     display: none;
 }
 
@@ -120,6 +122,18 @@ textarea {
 
 .instruction-list .inline-field {
     max-width: calc(100% - 2.5rem);
+    vertical-align: top;
+}
+
+.instruction-list .inline-field:not(.is-editing) {
+    display: inline;
+}
+
+.instruction-list .inline-field > .editor-control {
+    min-height: 0;
+    height: 1em;
+    padding: 0 .3rem;
+    vertical-align: -.15em;
 }
 
 .instruction-list .inline-input-wrap, .plain-text .inline-input-wrap,
@@ -129,6 +143,73 @@ textarea.inline-input {
 
 .instruction-list li {
     white-space: pre-wrap;
+    position: relative;
+    counter-increment: instruction;
+}
+
+.recipe-content {
+    counter-reset: instruction;
+}
+
+.instruction-list li::marker {
+    content: counter(instruction) ". ";
+}
+
+.recipe-editor .instruction-list li {
+    list-style: none;
+    margin-left: -4.5rem;
+    padding-left: 4.5rem;
+}
+
+.recipe-editor .instruction-list li::before {
+    content: counter(instruction) ".";
+    position: absolute;
+    top: 0;
+    left: 2.5rem;
+    width: 1.6rem;
+    text-align: right;
+}
+
+.instruction-drag-handle {
+    cursor: grab;
+    position: absolute;
+    left: 0;
+    top: .75em;
+    transform: translateY(-50%);
+}
+
+.instruction-drag-handle:active {
+    cursor: grabbing;
+}
+
+.recipe-editor .instruction-list:empty {
+    margin-block: 0;
+}
+
+.recipe-editor.dragging-instruction .instruction-list:empty {
+    min-height: 3rem;
+    outline: 1px dashed currentColor;
+    outline-offset: -1px;
+}
+
+.recipe-editor .instruction-list {
+    position: relative;
+    padding-left: 4.5rem;
+}
+
+.instruction-list .instruction-placeholder {
+    height: 2px;
+    overflow: hidden;
+    background: currentColor;
+    list-style: none;
+}
+
+.instruction-list .instruction-placeholder > * {
+    visibility: hidden;
+}
+
+.recipe-editor .instruction-list .instruction-placeholder::before {
+    visibility: hidden;
 }
 
 .recipe-editor .ingredient-summary {
@@ -195,22 +276,6 @@ textarea.inline-input {
     }
 }
 
-.editor-undo {
-    margin-top: 1rem;
-
-    &.has-deletions {
-        position: sticky;
-        bottom: 0;
-        padding: .5rem;
-        background: white;
-        border: 1px solid;
-    }
-
-    & button[hidden] {
-        display: none;
-    }
-}
-
 .recipe-editor:not(.editor-ready) .editor-actions {
     display: none;
 }
@@ -233,6 +298,19 @@ textarea.inline-input {
     & h4, & h5 {
         font-size: 1rem;
     }
+}
+
+.recipe-component > .component-heading {
+    margin-bottom: .5rem;
+}
+
+.recipe-component .recipe-body h4,
+.recipe-component .recipe-body h3 {
+    margin-top: 0;
+}
+
+.recipe-editor #recipe-components > .recipe-component:last-child {
+    margin-bottom: 0;
 }
 
 .recipe-grid {
@@ -302,7 +380,7 @@ textarea.inline-input {
         margin: 0;
     }
 
-    header, .pagination, .editor-control, .editor-actions, .editor-undo {
+    header, .pagination, .editor-control, .editor-actions {
         display: none;
     }
 
