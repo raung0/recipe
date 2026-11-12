@@ -1,6 +1,5 @@
 namespace Application
 
-open System
 open Giraffe
 open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.Logging
@@ -35,6 +34,10 @@ module WebApp =
                 route "/" >=> index
                 route "/login" >=> AccountHandlers.form false
                 route "/register" >=> AccountHandlers.form true
+                route "/browse" >=> RecipeHandlers.browse
+                route "/recipe/new" >=> RecipeHandlers.form
+                routef "/recipe/%d/edit" RecipeHandlers.edit
+                routef "/recipe/%d" RecipeHandlers.detail
                 routeCi "/Index" >=> index
                 route "/api/health" >=> json {| status = "ok" |}
                 routeCi "/Error" >=> problem 500
@@ -44,5 +47,7 @@ module WebApp =
                 route "/register" >=> AccountHandlers.register
                 route "/login" >=> AccountHandlers.login
                 route "/logout" >=> AccountHandlers.logout
+                route "/recipe/new" >=> RecipeHandlers.create
+                routef "/recipe/%d/edit" RecipeHandlers.save
             ]
         ]

@@ -45,6 +45,7 @@ module Program =
         let auth = AuthSettings config
         builder.Services.AddSingleton<Database> database |> ignore
         builder.Services.AddSingleton<Accounts> accounts |> ignore
+        builder.Services.AddSingleton<Recipes>(Recipes database) |> ignore
         builder.Services.AddSingleton<AuthSettings> auth |> ignore
         Auth.configure builder.Services auth
         builder.Services.AddAntiforgery() |> ignore
@@ -64,14 +65,18 @@ module Program =
                         && (ctx.Request.Path = PathString "/login"
                             || ctx.Request.Path = PathString "/register")
 
-                    if accountPost then
+                    let recipePost =
+                        ctx.Request.Method = "POST"
+                        && ctx.Request.Path.StartsWithSegments(PathString "/recipe")
+
+                    if accountPost || recipePost then
                         let ip = string ctx.Connection.RemoteIpAddress
 
                         RateLimitPartition.GetFixedWindowLimiter(
-                            ip,
+                            (if accountPost then "account:" else "recipe:") + ip,
                             fun _ ->
                                 FixedWindowRateLimiterOptions(
-                                    PermitLimit = 10,
+                                    PermitLimit = (if accountPost then 10 else 30),
                                     Window = TimeSpan.FromMinutes 1.,
                                     QueueLimit = 0
                                 )

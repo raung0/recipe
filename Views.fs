@@ -14,7 +14,7 @@ module Views =
                 title [] [ str pageTitle ]
                 link [ _rel "stylesheet"; _href "/css/index.css" ]
             ]
-            body [] ([] @ content)
+            body [] content
         ]
 
     let logo (config: ServerConfig) =
@@ -32,7 +32,11 @@ module Views =
         nav [] [
             a [ _href "/" ] [ str "home" ]
             str " | "
+            a [ _href "/browse" ] [ str "browse" ]
+            str " | "
             if ctx.User.Identity.IsAuthenticated then
+                a [ _href "/recipe/new" ] [ str "submit recipe" ]
+                str " | "
                 span [] [ str ctx.User.Identity.Name ]
                 str " | "
 
@@ -53,7 +57,11 @@ module Views =
 
     let index (ctx: HttpContext) =
         let config = ctx.RequestServices.GetRequiredService<ServerConfig>()
-        page ctx config.Name []
+
+        page ctx config.Name [
+            p [] [ str "A public recipe wiki. Browse recipes, or sign in to contribute." ]
+            p [] [ a [ _href "/browse" ] [ str "browse recipes" ] ]
+        ]
 
     let accountForm ctx registering username error =
         let action = if registering then "/register" else "/login"
@@ -99,3 +107,138 @@ module Views =
 
     let statusPage ctx code message =
         page ctx (string code) [ h2 [] [ str $"{code} {message}" ] ]
+
+    let recipeEditor ctx (formData: RecipeForm) (editing: (int64 * int64) option) summary errors =
+        let action, caption =
+            match editing with
+            | Some(id, _) -> $"/recipe/{id}/edit", "save changes"
+            | None -> "/recipe/new", "publish recipe"
+
+        page ctx caption [
+            if not (List.isEmpty errors) then
+                div [ attr "role" "alert" ] [
+                    h3 [] [ str "Please fix the following:" ]
+                    ul [] [
+                        for error in errors do
+                            li [] [ str error ]
+                    ]
+                ]
+            form [
+                _method "post"
+                _action action
+                _class "recipe-editor"
+                _id "recipe-editor"
+                attr "data-has-errors" (if errors.IsEmpty then "false" else "true")
+                attr "data-max-components" (string RecipeForm.maxComponents)
+                attr "data-max-ingredients" (string RecipeForm.maxIngredients)
+                attr "data-max-steps" (string RecipeForm.maxSteps)
+            ] [
+                csrfInput ctx
+                textarea [ _name "draft"; _id "recipe-draft"; _hidden ] [
+                    str (System.Text.Json.JsonSerializer.Serialize formData)
+                ]
+                match editing with
+                | Some(_, revision) -> input [ _type "hidden"; _name "baseRevision"; _value (string revision) ]
+                | None -> ()
+                match editing with
+                | Some(id, _) ->
+                    p [] [
+                        a [ _href $"/recipe/{id}"; _target "_blank"; _rel "noopener noreferrer" ] [
+                            str "compare current recipe in another tab"
+                        ]
+                    ]
+                | None -> ()
+                RecipeView.render true formData
+                div [ _class "editor-actions" ] [
+                    if editing.IsSome then
+                        label [] [
+                            str "Edit summary"
+                            input [ _name "summary"; _value summary; _maxlength "500"; _required ]
+                        ]
+                    button [ _type "submit" ] [ str caption ]
+                    match editing with
+                    | Some(id, _) -> a [ _href $"/recipe/{id}" ] [ str "cancel" ]
+                    | None -> a [ _href "/browse" ] [ str "cancel" ]
+                ]
+                div [ _class "editor-undo" ] [
+                    span [ _id "editor-status"; attr "role" "status" ] []
+                    button [ _type "button"; attr "data-action" "undo"; _id "editor-undo"; _disabled ] [
+                        RecipeView.icon "undo-2"
+                        str "undo deletion"
+                    ]
+                ]
+                template [ _id "component-template" ] [ RecipeView.part true RecipeForm.emptyComponent ]
+                template [ _id "ingredient-template" ] [
+                    RecipeView.ingredient
+                        true
+                        { Name = ""
+                          Quantity = ""
+                          Unit = ""
+                          Note = ""
+                          Optional = false }
+                ]
+                template [ _id "step-template" ] [ RecipeView.step true "" ]
+            ]
+            noscript [] [ p [] [ str "Enable JavaScript to use the inline recipe editor." ] ]
+            script [ _src "/js/recipe-form.js"; attr "defer" "" ] []
+        ]
+
+    let private recipeTimes (content: RecipeContent) =
+        dl [ _class "recipe-times" ] [
+            if content.Yield <> "" then
+                dt [] [ str "Servings / yield" ]
+                dd [] [ str content.Yield ]
+            for caption, value in
+                [ "Prep", content.PrepMinutes
+                  "Cook", content.CookMinutes
+                  "Total", content.TotalMinutes ] do
+                if value.HasValue then
+                    dt [] [ str caption ]
+                    dd [] [ str $"{value.Value} min" ]
+        ]
+
+    let private tags (content: RecipeContent) =
+        ul [ _class "tags"; attr "aria-label" "Tags" ] [
+            for tag in content.Tags do
+                li [] [ str tag ]
+        ]
+
+    let recipe ctx (recipe: Recipe) =
+        let content = recipe.Content
+
+        page ctx content.Title [
+            RecipeView.render false (RecipeForm.ofContent content)
+            if ctx.User.Identity.IsAuthenticated then
+                p [] [
+                    a [ _href $"/recipe/{recipe.Id}/edit" ] [ RecipeView.icon "pencil"; str "edit recipe" ]
+                ]
+            footer [] [
+                p [] [ str $"Submitted by {recipe.Creator}. Revision {recipe.RevisionId}." ]
+                p [] [
+                    str "Created "
+                    time [ attr "datetime" recipe.CreatedAt ] [ str recipe.CreatedAt ]
+                ]
+            ]
+        ]
+
+    let browse ctx pageNumber (recipes: RecipeSummary list) hasNext =
+        page ctx "browse recipes" [
+            h2 [] [ str "browse recipes" ]
+            if List.isEmpty recipes then
+                p [] [ str "No recipes on this page." ]
+            div [ _class "recipe-grid" ] [
+                for recipe in recipes do
+                    article [ _class "recipe-card" ] [
+                        h3 [] [ a [ _href $"/recipe/{recipe.Id}" ] [ str recipe.Content.Title ] ]
+                        recipeTimes recipe.Content
+                        tags recipe.Content
+                    ]
+            ]
+            nav [ attr "aria-label" "Pagination"; _class "pagination" ] [
+                if pageNumber > 1 then
+                    a [ _href $"/browse?page={pageNumber - 1}" ] [ str "previous" ]
+                span [] [ str $"page {pageNumber}" ]
+                if hasNext then
+                    a [ _href $"/browse?page={pageNumber + 1}" ] [ str "next" ]
+            ]
+        ]

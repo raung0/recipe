@@ -3,7 +3,6 @@ namespace Application
 open System
 open System.Text.RegularExpressions
 open Giraffe
-open Microsoft.AspNetCore.Antiforgery
 open Microsoft.AspNetCore.Http
 
 module AccountHandlers =
@@ -13,16 +12,6 @@ module AccountHandlers =
                 redirectTo false "/" next ctx
             else
                 htmlView (Views.accountForm ctx registering "" "") next ctx
-
-    let private validateCsrf: HttpHandler =
-        fun next ctx ->
-            task {
-                try
-                    do! ctx.GetService<IAntiforgery>().ValidateRequestAsync ctx
-                    return! next ctx
-                with :? AntiforgeryValidationException ->
-                    return! (setStatusCode 400 >=> text "Invalid form token. Reload the page and try again.") next ctx
-            }
 
     let private submit registering : HttpHandler =
         fun next ctx ->
@@ -74,11 +63,11 @@ module AccountHandlers =
                     | _ -> return! fail 400 "Invalid username or password."
             }
 
-    let register: HttpHandler = validateCsrf >=> submit true
-    let login: HttpHandler = validateCsrf >=> submit false
+    let register: HttpHandler = FormHandlers.validateCsrf >=> submit true
+    let login: HttpHandler = FormHandlers.validateCsrf >=> submit false
 
     let logout: HttpHandler =
-        validateCsrf
+        FormHandlers.validateCsrf
         >=> fun next ctx ->
             Application.Auth.signOut ctx
             redirectTo false "/" next ctx

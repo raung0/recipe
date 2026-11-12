@@ -14,9 +14,13 @@
     <Compile Include="ServerConfig.fs" />
     <Compile Include="Database.fs" />
     <Compile Include="Accounts.fs" />
+    <Compile Include="Recipes.fs" />
     <Compile Include="Auth.fs" />
+    <Compile Include="RecipeView.fs" />
     <Compile Include="Views.fs" />
+    <Compile Include="FormHandlers.fs" />
     <Compile Include="AccountHandlers.fs" />
+    <Compile Include="RecipeHandlers.fs" />
     <Compile Include="WebApp.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
