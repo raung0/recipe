@@ -16,7 +16,6 @@ routes:
 - /recipe/id/edit -> edit recipe
 - /recipe/id/history -> revisions, diffs, revert
 - /recipe/id/variant -> make a variant from an existing revision
-- /recipe/id/images -> contributed images, upload
 - /user/id -> user page, has editable things if id == user_id
 
 user data:
@@ -69,8 +68,10 @@ variants:
 - link to parent and variants on recipe pages, no circular relationships
 
 image data:
-  recipe, media hash, media opt hash, media metadata, uploader, caption, credit, timestamp
-- images are optional, multiple people can contribute to the same recipe
+  recipe, photo, dimensions, uploader, timestamp
+- images are optional, and editors add or remove them in the recipe editor before saving
+- show the first uploaded photo below the recipe title and the rest in a square thumbnail grid at the bottom; photos open in the same tab
+- photos have no descriptions or captions
 - select a cover for browse results, log who changed it
 - images belong to the specific recipe/variant, can be reported separately
 

@@ -37,6 +37,7 @@ module WebApp =
                 route "/browse" >=> RecipeHandlers.browse
                 route "/recipe/new" >=> RecipeHandlers.form
                 routef "/recipe/%d/edit" RecipeHandlers.edit
+                routef "/recipe/%d/images/%d" RecipeHandlers.photoImage
                 routef "/recipe/%d" RecipeHandlers.detail
                 routeCi "/Index" >=> index
                 route "/api/health" >=> json {| status = "ok" |}

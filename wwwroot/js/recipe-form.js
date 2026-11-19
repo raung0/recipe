@@ -15,6 +15,116 @@
     const fieldValue = (root, key) => fieldInput(root.querySelector(`[data-field="${key}"]`)).value;
     const cloneTemplate = name => document.getElementById(`${name}-template`).content.firstElementChild.cloneNode(true);
 
+    const picker = form.querySelector("#dish-photo");
+    const addPhoto = form.querySelector("#add-photo");
+    const removedPhotos = form.elements.namedItem("removedPhotos");
+    const pendingPhotos = new Map();
+    const maxPhotoUploads = Number(form.dataset.maxPhotoUploads);
+    const maxPhotoBytes = Number(form.dataset.maxPhotoBytes);
+    const photoRejections = form.querySelector("#photo-rejections");
+    const saveErrors = document.getElementById("recipe-save-errors");
+    let saving = false;
+
+    function showMessages(list, messages) {
+        list.replaceChildren(...messages.map(message => {
+            const item = document.createElement("li");
+            item.textContent = message;
+            return item;
+        }));
+    }
+
+    addPhoto.addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => {
+        let added = false;
+        const rejected = [];
+        for (const file of picker.files) {
+            let reason;
+            if (file.size === 0) reason = "The file is empty.";
+            else if (file.size > maxPhotoBytes) reason = "The file is over 10 MB.";
+            else if (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                reason = "Choose a JPEG, PNG, or WebP file.";
+            } else if (pendingPhotos.size >= maxPhotoUploads) {
+                reason = `You can add up to ${maxPhotoUploads} photos per save.`;
+            }
+            if (reason) {
+                rejected.push(`${file.name}: ${reason}`);
+                continue;
+            }
+
+            const tile = cloneTemplate("photo");
+            const url = URL.createObjectURL(file);
+            tile.querySelector("img").src = url;
+            tile.querySelector("button").setAttribute("aria-label", `Remove ${file.name}`);
+            addPhoto.closest("li").before(tile);
+            pendingPhotos.set(tile, { file, url });
+            added = true;
+            dirty = true;
+        }
+        picker.value = "";
+        showMessages(photoRejections, rejected);
+        if (added) addPhoto.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+
+    form.querySelector(".photo-strip").addEventListener("click", event => {
+        const button = event.target.closest(".photo-remove");
+        if (!button) return;
+        const tile = button.closest("li");
+        const focusTarget = tile.nextElementSibling?.querySelector("button") ?? addPhoto;
+        const pending = pendingPhotos.get(tile);
+        if (pending) {
+            URL.revokeObjectURL(pending.url);
+            pendingPhotos.delete(tile);
+        } else {
+            removedPhotos.value = [removedPhotos.value, tile.dataset.photoId].filter(Boolean).join(",");
+        }
+        tile.remove();
+        focusTarget.focus();
+        dirty = true;
+    });
+
+    form.addEventListener("formdata", event => {
+        for (const { file } of pendingPhotos.values()) event.formData.append("photos", file);
+    });
+
+    async function saveWithPhotos() {
+        saving = true;
+        form.inert = true;
+        form.setAttribute("aria-busy", "true");
+        saveErrors.hidden = true;
+        let errors;
+        try {
+            const response = await fetch(form.action, {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                body: new FormData(form)
+            });
+            const type = response.headers.get("Content-Type") ?? "";
+            if (response.redirected) {
+                errors = ["Your session may have expired. Sign in in another tab, then try again."];
+            } else if (type.startsWith("application/json")) {
+                const result = await response.json();
+                if (response.ok && result.location) {
+                    dirty = false;
+                    window.location.assign(result.location);
+                    return;
+                }
+                errors = result.errors;
+            } else if (!response.ok && type.startsWith("text/plain")) {
+                errors = [await response.text()];
+            }
+        } catch {
+            errors = ["Could not confirm the save. Check your connection before trying again."];
+        } finally {
+            saving = false;
+            form.inert = false;
+            form.removeAttribute("aria-busy");
+        }
+
+        showMessages(saveErrors.querySelector("ul"), errors ?? ["The server could not save this recipe."]);
+        saveErrors.hidden = false;
+        saveErrors.focus();
+    }
+
     function makeInstructionListsSortable(root) {
         root.querySelectorAll(".instruction-list").forEach(list => {
             Sortable.create(list, {
@@ -292,8 +402,12 @@
     });
 
     form.addEventListener("input", () => { dirty = true; });
-    form.addEventListener("change", () => { dirty = true; });
+    form.addEventListener("change", event => { if (event.target !== picker) dirty = true; });
     form.addEventListener("submit", event => {
+        if (saving) {
+            event.preventDefault();
+            return;
+        }
         for (const item of form.querySelectorAll(".is-editing-ingredient")) {
             if (!closeIngredientEditor(item)) {
                 event.preventDefault();
@@ -315,6 +429,11 @@
             return;
         }
         payload.value = JSON.stringify(serializeDraft());
+        if (pendingPhotos.size > 0) {
+            event.preventDefault();
+            void saveWithPhotos();
+            return;
+        }
         dirty = false;
     });
 

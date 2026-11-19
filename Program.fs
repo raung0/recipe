@@ -45,7 +45,9 @@ module Program =
         let auth = AuthSettings config
         builder.Services.AddSingleton<Database> database |> ignore
         builder.Services.AddSingleton<Accounts> accounts |> ignore
-        builder.Services.AddSingleton<Recipes>(Recipes database) |> ignore
+        let photos = RecipePhotos database
+        builder.Services.AddSingleton<Recipes>(Recipes(database, photos)) |> ignore
+        builder.Services.AddSingleton<RecipePhotos> photos |> ignore
         builder.Services.AddSingleton<AuthSettings> auth |> ignore
         Auth.configure builder.Services auth
         builder.Services.AddAntiforgery() |> ignore

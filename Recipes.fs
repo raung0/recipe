@@ -34,10 +34,22 @@ type RecipeContent =
 module RecipeContent =
     let deserialize (json: string) =
         let content = JsonSerializer.Deserialize<RecipeContent> json
+
         { content with
-            AfterInstructions = if isNull content.AfterInstructions then [||] else content.AfterInstructions
-            Components = content.Components |> Array.map (fun part ->
-                { part with BeforeInstructions = if isNull part.BeforeInstructions then [||] else part.BeforeInstructions }) }
+            AfterInstructions =
+                if isNull content.AfterInstructions then
+                    [||]
+                else
+                    content.AfterInstructions
+            Components =
+                content.Components
+                |> Array.map (fun part ->
+                    { part with
+                        BeforeInstructions =
+                            if isNull part.BeforeInstructions then
+                                [||]
+                            else
+                                part.BeforeInstructions }) }
 
 [<CLIMutable>]
 type RecipeForm =
@@ -60,7 +72,9 @@ module RecipeForm =
     let exceedsLimits (form: RecipeForm) =
         form.Components.Length > maxComponents
         || form.Components |> Array.sumBy (fun part -> int64 part.Ingredients.Length) > int64 maxIngredients
-        || (form.Components |> Array.sumBy (fun part -> int64 part.Steps.Length + int64 part.BeforeInstructions.Length)) + int64 form.AfterInstructions.Length > int64 maxSteps
+        || (form.Components
+            |> Array.sumBy (fun part -> int64 part.Steps.Length + int64 part.BeforeInstructions.Length))
+           + int64 form.AfterInstructions.Length > int64 maxSteps
 
     let emptyComponent: RecipeComponent =
         { Name = ""
@@ -201,7 +215,9 @@ module RecipeForm =
                           Optional = ingredient.Optional })
 
                 let steps = part.Steps |> Array.map (componentText $"{label} instruction" 20000)
-                let before = part.BeforeInstructions |> Array.map (componentText "Instruction" 20000)
+
+                let before =
+                    part.BeforeInstructions |> Array.map (componentText "Instruction" 20000)
 
                 if before |> Array.exists ((=) "") then
                     errors.Add "Instructions cannot be empty."
@@ -224,10 +240,18 @@ module RecipeForm =
         if after |> Array.exists ((=) "") then
             errors.Add "Instructions cannot be empty."
 
-        if (components |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length)) + after.Length = 0 then
+        if
+            (components
+             |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length))
+            + after.Length = 0
+        then
             errors.Add "Provide at least one instruction."
 
-        if (components |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length)) + after.Length > maxSteps then
+        if
+            (components
+             |> Array.sumBy (fun c -> c.Steps.Length + c.BeforeInstructions.Length))
+            + after.Length > maxSteps
+        then
             errors.Add $"Provide at most {maxSteps} instruction steps across all components."
 
         if textLength > 40000L then
@@ -276,8 +300,8 @@ type RecipeSaveResult =
     | EditConflict
     | RecipeMissing
 
-type Recipes(database: Database) =
-    member _.Create(editorId: int64, content: RecipeContent) =
+type Recipes(database: Database, photos: RecipePhotos) =
+    member _.Create(editorId: int64, content: RecipeContent, added: PhotoImage list) =
         use connection = database.Connect()
         use transaction = connection.BeginTransaction()
 
@@ -313,10 +337,20 @@ type Recipes(database: Database) =
 
         update.Transaction <- transaction
         update.ExecuteNonQuery() |> ignore
+        photos.Apply(connection, transaction, id, revisionId, editorId, Set.empty, added)
         transaction.Commit()
         id
 
-    member _.Save(id: int64, baseRevision: int64, editorId: int64, summary: string, content: RecipeContent) =
+    member _.Save
+        (
+            id: int64,
+            baseRevision: int64,
+            editorId: int64,
+            summary: string,
+            content: RecipeContent,
+            removed: Set<int64>,
+            added: PhotoImage list
+        ) =
         use connection = database.Connect()
         use transaction = connection.BeginTransaction()
 
@@ -358,6 +392,7 @@ type Recipes(database: Database) =
             if update.ExecuteNonQuery() <> 1 then
                 EditConflict
             else
+                photos.Apply(connection, transaction, id, revisionId, editorId, removed, added)
                 transaction.Commit()
                 Saved
 

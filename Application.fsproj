@@ -14,6 +14,7 @@
     <Compile Include="ServerConfig.fs" />
     <Compile Include="Database.fs" />
     <Compile Include="Accounts.fs" />
+    <Compile Include="RecipePhotos.fs" />
     <Compile Include="Recipes.fs" />
     <Compile Include="Auth.fs" />
     <Compile Include="RecipeView.fs" />
@@ -40,6 +41,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Tomlyn" Version="2.10.1" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
   </ItemGroup>
 
 </Project>

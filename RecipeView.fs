@@ -236,11 +236,12 @@ module RecipeView =
             ]
         ]
 
-    let render editing (form: RecipeForm) =
+    let render editing (form: RecipeForm) (preview: XmlNode option) =
         article [ _class "recipe-content" ] [
             h2 [] [
                 field editing "Title" "recipe title" form.Title "Recipe title" false false 200
             ]
+            yield! Option.toList preview
             dl [ _class "recipe-times" ] [
                 for key, caption, value, numeric in
                     [ "Yield", "Servings / yield", form.Yield, false
