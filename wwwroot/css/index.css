@@ -161,6 +161,10 @@ textarea.inline-input {
     padding-left: 4.5rem;
 }
 
+.recipe-editor .instruction-list li::marker {
+    content: none;
+}
+
 .recipe-editor .instruction-list li::before {
     content: counter(instruction) ".";
     position: absolute;
