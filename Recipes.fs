@@ -260,6 +260,11 @@ module RecipeForm =
         let tags =
             tagsText.Split ','
             |> Array.map _.Trim()
+            |> Array.map (fun tag ->
+                tag.ToLowerInvariant()
+                |> Seq.filter (fun character -> (character >= 'a' && character <= 'z') || character = '_')
+                |> Seq.toArray
+                |> System.String)
             |> Array.filter ((<>) "")
             |> Array.distinctBy _.ToUpperInvariant()
 
