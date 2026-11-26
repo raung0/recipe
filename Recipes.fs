@@ -294,6 +294,7 @@ module RecipeForm =
 type Recipe =
     { Id: int64
       RevisionId: int64
+      RevisionNumber: int64
       Creator: string
       CreatedAt: string
       Content: RecipeContent }
@@ -323,7 +324,7 @@ type Recipes(database: Database, photos: RecipePhotos) =
         use revision =
             database.Command(
                 connection,
-                "INSERT INTO recipe_revisions (recipe_id, editor_id, edit_summary, title, content) VALUES ($recipe, $editor, 'Initial revision', $title, $content) RETURNING id",
+                "INSERT INTO recipe_revisions (recipe_id, editor_id, edit_summary, title, content, revision_number) VALUES ($recipe, $editor, 'Initial revision', $title, $content, 1) RETURNING id",
                 [ "$recipe", box id
                   "$editor", box editorId
                   "$title", box content.Title
@@ -373,7 +374,7 @@ type Recipes(database: Database, photos: RecipePhotos) =
             use revision =
                 database.Command(
                     connection,
-                    "INSERT INTO recipe_revisions (recipe_id, editor_id, base_revision_id, edit_summary, title, content) VALUES ($recipe, $editor, $base, $summary, $title, $content) RETURNING id",
+                    "INSERT INTO recipe_revisions (recipe_id, editor_id, base_revision_id, edit_summary, title, content, revision_number) SELECT $recipe, $editor, $base, $summary, $title, $content, COALESCE(MAX(revision_number), 0) + 1 FROM recipe_revisions WHERE recipe_id = $recipe RETURNING id",
                     [ "$recipe", box id
                       "$editor", box editorId
                       "$base", box baseRevision
@@ -407,7 +408,7 @@ type Recipes(database: Database, photos: RecipePhotos) =
         use cmd =
             database.Command(
                 connection,
-                "SELECT r.id, v.id, a.username, r.created_at, v.content FROM recipes r JOIN recipe_revisions v ON v.id = r.current_revision_id AND v.recipe_id = r.id JOIN accounts a ON a.id = r.creator_id WHERE r.id = $id",
+                "SELECT r.id, v.id, v.revision_number, a.username, r.created_at, v.content FROM recipes r JOIN recipe_revisions v ON v.id = r.current_revision_id AND v.recipe_id = r.id JOIN accounts a ON a.id = r.creator_id WHERE r.id = $id",
                 [ "$id", box id ]
             )
 
@@ -417,9 +418,10 @@ type Recipes(database: Database, photos: RecipePhotos) =
             Some
                 { Id = reader.GetInt64 0
                   RevisionId = reader.GetInt64 1
-                  Creator = reader.GetString 2
-                  CreatedAt = reader.GetString 3
-                  Content = RecipeContent.deserialize (reader.GetString 4) }
+                  RevisionNumber = reader.GetInt64 2
+                  Creator = reader.GetString 3
+                  CreatedAt = reader.GetString 4
+                  Content = RecipeContent.deserialize (reader.GetString 5) }
         else
             None
 

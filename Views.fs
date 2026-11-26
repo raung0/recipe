@@ -287,7 +287,7 @@ module Views =
                         photoLink recipe false (index + 2) photo
                 ]
             footer [] [
-                p [] [ str $"Submitted by {recipe.Creator}. Revision {recipe.RevisionId}." ]
+                p [] [ str $"Submitted by {recipe.Creator}. Revision {recipe.RevisionNumber}." ]
                 p [] [
                     str "Created "
                     time [ attr "datetime" recipe.CreatedAt ] [ str recipe.CreatedAt ]
