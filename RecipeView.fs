@@ -125,6 +125,20 @@ module RecipeView =
     let private field editing key caption value placeholder multiline numeric limit =
         fieldWithActions editing key caption value placeholder multiline numeric limit []
 
+    let private formatMinutes (value: string) =
+        match System.Int32.TryParse value with
+        | true, minutes ->
+            let hours, remainder = minutes / 60, minutes % 60
+            let hourLabel = if hours = 1 then "hour" else "hours"
+            let minuteLabel = if remainder = 1 then "minute" else "minutes"
+
+            [ if hours > 0 then
+                  yield $"{hours} {hourLabel}"
+              if remainder > 0 || hours = 0 then
+                  yield $"{remainder} {minuteLabel}" ]
+            |> String.concat " "
+        | _ -> value
+
     let ingredient editing (item: Ingredient) =
         let text =
             String.concat " " ([ item.Quantity; item.Unit; item.Name ] |> List.filter ((<>) ""))
@@ -265,13 +279,14 @@ module RecipeView =
                                 editing
                                 key
                                 caption
-                                value
+                                (if numeric && not editing then
+                                     formatMinutes value
+                                 else
+                                     value)
                                 (if numeric then "minutes (optional)" else "yield (optional)")
                                 false
                                 numeric
                                 200
-                            if numeric && value <> "" && not editing then
-                                str " min"
                         ]
             ]
             div [ _id "recipe-components" ] [
