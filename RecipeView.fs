@@ -216,12 +216,12 @@ module RecipeView =
             ] [
                 if
                     editing
-                    || (item.Ingredients
-                        |> Array.exists (fun (ingredient: Ingredient) ->
-                            ingredient.Name <> ""
-                            || ingredient.Quantity <> ""
-                            || ingredient.Unit <> ""
-                            || ingredient.Note <> ""))
+                    || item.Ingredients
+                       |> Array.exists (fun (ingredient: Ingredient) ->
+                           ingredient.Name <> ""
+                           || ingredient.Quantity <> ""
+                           || ingredient.Unit <> ""
+                           || ingredient.Note <> "")
                 then
                     div [ _class "component-ingredients" ] [
                         subsection [] [ str "Ingredients" ]
@@ -232,10 +232,7 @@ module RecipeView =
                         if editing then
                             add "add-ingredient" "add ingredient"
                     ]
-                if
-                    editing
-                    || (item.Steps |> Array.exists (fun (text: string) -> text.Trim() <> ""))
-                then
+                if editing || item.Steps |> Array.exists (fun (text: string) -> text.Trim() <> "") then
                     div [ _class "component-instructions" ] [
                         subsection [] [ str "Instructions" ]
                         ol [ _class "instruction-list" ] [
