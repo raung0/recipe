@@ -212,4 +212,10 @@ module RecipeHandlers =
             | None -> (setStatusCode 400 >=> htmlView (Views.statusPage ctx 400 "Invalid page number")) next ctx
             | Some page ->
                 let recipes, hasNext = ctx.GetService<Recipes>().Browse page
-                htmlView (Views.browse ctx page recipes hasNext) next ctx
+                let photos = ctx.GetService<RecipePhotos>()
+
+                let recipesWithPhotos =
+                    recipes
+                    |> List.map (fun recipe -> recipe, photos.List recipe.Id |> List.tryHead)
+
+                htmlView (Views.browse ctx page recipesWithPhotos hasNext) next ctx

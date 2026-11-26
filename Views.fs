@@ -253,26 +253,6 @@ module Views =
             script [ _src "/js/recipe-form.js?v=11"; attr "defer" "" ] []
         ]
 
-    let private recipeTimes (content: RecipeContent) =
-        dl [ _class "recipe-times" ] [
-            if content.Yield <> "" then
-                dt [] [ str "Servings / yield" ]
-                dd [] [ str content.Yield ]
-            for caption, value in
-                [ "Prep", content.PrepMinutes
-                  "Cook", content.CookMinutes
-                  "Total", content.TotalMinutes ] do
-                if value.HasValue then
-                    dt [] [ str caption ]
-                    dd [] [ str $"{value.Value} min" ]
-        ]
-
-    let private tags (content: RecipeContent) =
-        ul [ _class "tags"; attr "aria-label" "Tags" ] [
-            for tag in content.Tags do
-                li [] [ str tag ]
-        ]
-
     let private photoLink (recipe: Recipe) preview number (photo: RecipePhoto) =
         let url = $"/recipe/{recipe.Id}/images/{photo.Id}"
 
@@ -315,17 +295,27 @@ module Views =
             ]
         ]
 
-    let browse ctx pageNumber (recipes: RecipeSummary list) hasNext =
+    let browse ctx pageNumber (recipes: (RecipeSummary * RecipePhoto option) list) hasNext =
         page ctx "browse recipes" [
             h2 [] [ str "browse recipes" ]
             if List.isEmpty recipes then
                 p [] [ str "No recipes on this page." ]
             div [ _class "recipe-grid" ] [
-                for recipe in recipes do
+                for recipe, firstPhoto in recipes do
                     article [ _class "recipe-card" ] [
-                        h3 [] [ a [ _href $"/recipe/{recipe.Id}" ] [ str recipe.Content.Title ] ]
-                        recipeTimes recipe.Content
-                        tags recipe.Content
+                        match firstPhoto with
+                        | Some photo ->
+                            a [ _href $"/recipe/{recipe.Id}"; _class "recipe-card-image" ] [
+                                img [
+                                    _src $"/recipe/{recipe.Id}/images/{photo.Id}"
+                                    _alt ""
+                                    _width (string photo.Width)
+                                    _height (string photo.Height)
+                                    attr "loading" "lazy"
+                                ]
+                                span [ _class "recipe-card-title" ] [ str recipe.Content.Title ]
+                            ]
+                        | None -> h3 [] [ a [ _href $"/recipe/{recipe.Id}" ] [ str recipe.Content.Title ] ]
                     ]
             ]
             nav [ attr "aria-label" "Pagination"; _class "pagination" ] [
